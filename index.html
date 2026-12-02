@@ -195,7 +195,7 @@ details.pd{border-bottom:1px solid var(--grey);padding:8px 0}details.pd:last-chi
 </section>
 <section id="v-hilfe" class="band help" hidden>
   <h2>Hilfe</h2>
-  <div class="ver">Version 1.17 · Stand 02.12.2026</div>
+  <div class="ver">Version 1.18 · Stand 02.12.2026</div>
   <details open><summary>Ein- und ausstempeln</summary><ol>
     <li>Tippe morgens auf den grünen Knopf <b>Start</b>.</li>
     <li>Die große Zahl zeigt deine Arbeitszeit von heute in Stunden:Minuten. Ab 6 Stunden ist deine Standardpause (45 Minuten, einstellbar unter „Daten“) schon abgezogen.</li>
@@ -584,7 +584,7 @@ function startSeg(pid,task){const now=Date.now(),p=pById(pid);if(!p)return;task=
 function dayProj(d,net){const raw={};
   for(const z of S.segs){if(z.d!==d)continue;const k=z.p+'|'+z.t;(raw[k]=raw[k]||{p:z.p,t:z.t,m:0}).m+=Math.max(0,(z.b??Date.now())-z.a)/60000}
   const L=Object.values(raw),tot=L.reduce((a,x)=>a+x.m,0),cap=net!=null?Math.floor(net/15)*15:Infinity;
-  const f=tot>cap&&tot>0?cap/tot:1;L.forEach(x=>x.m=f<1?Math.floor(x.m*f/15+1e-6)*15:Math.round(x.m/15)*15);
+  L.forEach(x=>x.m=Math.round(x.m/15+1e-9)*15);
   let sum=L.reduce((a,x)=>a+x.m,0);while(sum>cap){const big=L.reduce((a,x)=>x.m>a.m?x:a);big.m-=15;sum-=15}
   const o=S.ovr[d]||{};for(const k in o){const i=k.indexOf('|');raw[k]={p:k.slice(0,i),t:k.slice(i+1),m:o[k]}}
   for(const k in raw)if(!raw[k].m)delete raw[k];return raw}
