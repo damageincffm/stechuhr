@@ -195,7 +195,7 @@ details.pd{border-bottom:1px solid var(--grey);padding:8px 0}details.pd:last-chi
 </section>
 <section id="v-hilfe" class="band help" hidden>
   <h2>Hilfe</h2>
-  <div class="ver">Version 1.16 · Stand 25.11.2026</div>
+  <div class="ver">Version 1.17 · Stand 02.12.2026</div>
   <details open><summary>Ein- und ausstempeln</summary><ol>
     <li>Tippe morgens auf den grünen Knopf <b>Start</b>.</li>
     <li>Die große Zahl zeigt deine Arbeitszeit von heute in Stunden:Minuten. Ab 6 Stunden ist deine Standardpause (45 Minuten, einstellbar unter „Daten“) schon abgezogen.</li>
@@ -353,7 +353,13 @@ function renderToday(){
 $('big').onclick=()=>{if(!S.run){S.run={ts:Date.now()};save();renderAll();toast('Eingestempelt')}else{const d=new Date(S.run.ts),n=new Date(),sm=d.getHours()*60+d.getMinutes();
   openSheet({d:ds(d),t:'a',s:fromMin(sm),e:stale()?fromMin(Math.min(sm+510,1439)):pad(n.getHours())+':'+pad(n.getMinutes())},'stop');
   if(stale())$('fHint').textContent='Du warst über Nacht eingestempelt. Bitte das tatsächliche Ende eintragen.'}};
-$('runStart').onchange=e=>{if(!S.run||!e.target.value)return;const d=new Date(S.run.ts);const[h,mi]=e.target.value.split(':').map(Number);d.setHours(h,mi,0,0);if(d.getTime()>Date.now()+6*3600000)d.setDate(d.getDate()-1);S.run.ts=d.getTime();const c0=curSeg();if(c0&&c0.a<S.run.ts){c0.a=S.run.ts;c0.d=ds(d)}toast(S.run.ts>Date.now()?'Arbeitsbeginn um '+clock(S.run.ts)+' Uhr':'Beginn auf '+clock(S.run.ts)+' Uhr gesetzt');save();renderAll()};
+/* Uhrzeit-Felder: Änderung erst übernehmen, wenn die Auswahl geschlossen ist (iPhone meldet jede Raddrehung) */
+const timeCommit=(el,fn)=>{if(document.activeElement===el){el.dataset.pend='1';return}delete el.dataset.pend;fn(el.value)};
+document.addEventListener('focusout',e=>{const el=e.target;if(el&&el.dataset&&el.dataset.pend){delete el.dataset.pend;el.dispatchEvent(new Event('commit',{bubbles:true}))}},true);
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target&&e.target.type==='time'&&(e.target.id==='runStart'||e.target.id==='segStart')){e.preventDefault();e.target.blur()}});
+$('runStart').onchange=e=>timeCommit(e.target,()=>applyRunStart(e.target));
+$('runStart').addEventListener('commit',e=>applyRunStart(e.target));
+function applyRunStart(t){const e={target:t};if(!S.run||!e.target.value)return;const d=new Date(S.run.ts);const[h,mi]=e.target.value.split(':').map(Number);d.setHours(h,mi,0,0);if(d.getTime()>Date.now()+6*3600000)d.setDate(d.getDate()-1);S.run.ts=d.getTime();const c0=curSeg();if(c0&&c0.a<S.run.ts){c0.a=S.run.ts;c0.d=ds(d)}toast(S.run.ts>Date.now()?'Arbeitsbeginn um '+clock(S.run.ts)+' Uhr':'Beginn auf '+clock(S.run.ts)+' Uhr gesetzt');save();renderAll()};
 
 /* ---------- Sheet ---------- */
 let cur=null,mode='',pTouched=false;
@@ -613,12 +619,14 @@ $('projCard').onclick=e=>{const b=e.target.closest('button');if(!b)return;
   if(b.id==='pAddGo'){const n=clean($('pAddN').value).slice(0,30);if(!n){toast('Projektname fehlt');return}if(actP().length>=5){toast('Höchstens 5 aktive Projekte');return}
     const used=new Set(actP().map(p=>p.c));S.projects.push({id:uid(),n,c:PCOL.find(c=>!used.has(c))||PCOL[S.projects.length%PCOL.length],tasks:[]});
     $('pAddN').value='';$('pAddF').hidden=true;save();renderAll();toast('Projekt angelegt')}};
-$('projCard').addEventListener('change',e=>{if(e.target.id!=='segStart'||!e.target.value)return;const c=curSeg();if(!c)return;
+$('projCard').addEventListener('change',e=>{if(e.target.id==='segStart')timeCommit(e.target,()=>applySegStart(e.target))});
+$('projCard').addEventListener('commit',e=>{if(e.target.id==='segStart')applySegStart(e.target)});
+function applySegStart(inp){const e={target:inp};if(!e.target.value)return;const c=curSeg();if(!c)return;
   const[h,mi]=e.target.value.split(':').map(Number),t=new Date(c.a);t.setHours(h,mi,0,0);const ts=t.getTime();
   if(ts>Date.now()){toast('Die Uhrzeit liegt in der Zukunft');renderProj();return}
   const msg=[];if(S.run&&ts<S.run.ts){S.run.ts=ts;msg.push('Einstempeln auch auf '+clock(ts))}
   let cut=0;S.segs=S.segs.filter(z=>{if(z===c||z.b==null||z.d!==c.d||z.b<=ts)return true;if(z.a>=ts){cut++;return false}z.b=ts;cut++;return true});
-  if(cut)msg.push('vorige Aufgabe angepasst');c.a=ts;c.d=ds(new Date(ts));save();renderAll();toast('Seit '+clock(ts)+(msg.length?' – '+msg.join(', '):''))});
+  if(cut)msg.push('vorige Aufgabe angepasst');c.a=ts;c.d=ds(new Date(ts));save();renderAll();toast('Seit '+clock(ts)+(msg.length?' – '+msg.join(', '):''))}
 $('projCard').addEventListener('keydown',e=>{if(e.key!=='Enter'||e.target.tagName!=='INPUT')return;e.preventDefault();e.target.nextElementSibling.click()});
 /* Korrektur im Bearbeiten-Fenster */
 let ovrTmp=null,ovrDirty=false,ovrDay=null;
